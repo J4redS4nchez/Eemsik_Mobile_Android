@@ -77,6 +77,8 @@ import java.io.File
 import java.io.FileInputStream
 
 
+import androidx.compose.ui.platform.LocalClipboardManager
+
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -301,6 +303,17 @@ fun TarjetaSuperiorConUrl(
 ) {
     var textbox_enfocado by remember { mutableStateOf(false) }
 
+    val portapapeles = LocalClipboardManager.current
+    var hay_texto_copiado by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            val texto_copiado = portapapeles.getText()?.text
+            hay_texto_copiado = !texto_copiado.isNullOrBlank()
+            delay(500)
+        }
+    }
+
     Box(
         modifier = modifier
             .background(
@@ -380,6 +393,22 @@ fun TarjetaSuperiorConUrl(
             al_cambiar_expandido = al_cambiar_expandido,
             opcion_seleccionada = opcion_seleccionada
         )
+
+
+        if (hay_texto_copiado) {
+            BotonPegar(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 20.dp, bottom = 20.dp),
+                al_presionar = {
+                    val texto_copiado = portapapeles.getText()?.text
+
+                    if (!texto_copiado.isNullOrBlank()) {
+                        al_cambiar_texto_url(texto_copiado)
+                    }
+                }
+            )
+        }
 
 
     }
@@ -644,6 +673,43 @@ fun BotonDescargar(
     )
 }
 
+
+
+
+
+@Composable
+fun BotonPegar(
+    modifier: Modifier = Modifier,
+    al_presionar: () -> Unit
+) {
+    var animando by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    val escala by animateFloatAsState(
+        targetValue = if (animando) 1.12f else 1f,
+        animationSpec = tween(durationMillis = 90),
+        label = "escala_boton_pegar"
+    )
+
+    Image(
+        painter = painterResource(id = R.drawable.pegar),
+        contentDescription = "Pegar URL",
+        modifier = modifier
+            .size(28.dp)
+            .scale(escala)
+            .clickable(
+                indication = null,
+                interactionSource = remember { MutableInteractionSource() }
+            ) {
+                scope.launch {
+                    animando = true
+                    al_presionar()
+                    delay(90)
+                    animando = false
+                }
+            }
+    )
+}
 
 
 
