@@ -150,9 +150,13 @@ fun PantallaInicio() {
     var opcion_seleccionada by remember { mutableStateOf(" • • • ") }
     var texto_url by remember { mutableStateOf("") }
     var progreso_descarga by remember { mutableStateOf(0f) }
+    var preparando_descarga by remember { mutableStateOf(false) }
+    var descarga_en_proceso by remember { mutableStateOf(false) }
 
-    val mostrar_boton_descargar = texto_url.isNotBlank() && opcion_seleccionada != " • • • "
-
+    val mostrar_boton_descargar = texto_url.isNotBlank() &&
+            opcion_seleccionada != " • • • " &&
+            !preparando_descarga &&
+            !descarga_en_proceso
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -213,10 +217,13 @@ fun PantallaInicio() {
                     .fillMaxWidth()
                     .weight(1f),
                 mostrar_boton_descargar = mostrar_boton_descargar,
+                preparando_descarga = preparando_descarga,
                 al_presionar_descargar = {
                     scope.launch {
-                        val url_existe = verificarUrlYoutube(texto_url)
+                        preparando_descarga = true
+                        descarga_en_proceso = true
 
+                        val url_existe = verificarUrlYoutube(texto_url)
                         if (!url_existe) {
                             Toast.makeText(
                                 contexto,
@@ -225,6 +232,8 @@ fun PantallaInicio() {
                             ).show()
 
                             texto_url = ""
+                            preparando_descarga = false
+                            descarga_en_proceso = false
                         } else {
                             if (opcion_seleccionada.equals("Mp4", ignoreCase = true)) {
                                 progreso_descarga = 0f
@@ -234,7 +243,14 @@ fun PantallaInicio() {
                                     url_video = texto_url,
                                     al_actualizar_progreso = { progreso ->
                                         scope.launch {
-                                            progreso_descarga = (progreso / 100f).coerceIn(0f, 1f)
+                                            val progreso_normalizado = (progreso / 100f).coerceIn(0f, 1f)
+
+                                            if (progreso_normalizado > 0f) {
+                                                preparando_descarga = false
+
+                                            }
+
+                                            progreso_descarga = progreso_normalizado
                                         }
                                     }
                                 )
@@ -247,12 +263,19 @@ fun PantallaInicio() {
                                         "Fin de la descarga",
                                         Toast.LENGTH_SHORT
                                     ).show()
+
+                                    texto_url = ""
+                                    preparando_descarga = false
+                                    descarga_en_proceso = false
                                 } else {
                                     Toast.makeText(
                                         contexto,
                                         "No se pudo descargar el video",
                                         Toast.LENGTH_SHORT
                                     ).show()
+
+                                    preparando_descarga = false
+                                    descarga_en_proceso = false
                                 }
                             }
                         }
@@ -399,6 +422,7 @@ fun TarjetaConBarraDeProgreso(
 fun TarjetaInferiorConLogo(
     modifier: Modifier = Modifier,
     mostrar_boton_descargar: Boolean,
+    preparando_descarga: Boolean,
     al_presionar_descargar: () -> Unit
 ) {
     Box(
@@ -414,6 +438,16 @@ fun TarjetaInferiorConLogo(
                 .align(Alignment.Center)
                 .size(150.dp)
         )
+        if (preparando_descarga) {
+            Text(
+                text = "Preparando . . .",
+                color = Color(0xFFEBEBEB),
+                fontSize = 18.sp,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 28.dp)
+            )
+        }
 
         if (mostrar_boton_descargar) {
             BotonDescargar(
