@@ -79,6 +79,8 @@ import java.io.FileInputStream
 
 import androidx.compose.ui.platform.LocalClipboardManager
 
+import com.yausername.youtubedl_android.YoutubeDL.UpdateChannel
+
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -97,6 +99,15 @@ class MainActivity : ComponentActivity() {
         try {
             YoutubeDL.getInstance().init(this)
             FFmpeg.getInstance().init(this)
+
+            Thread {
+                try {
+                    YoutubeDL.getInstance().updateYoutubeDL(this, UpdateChannel.STABLE)
+                } catch (e: Exception) {
+                    e.printStackTrace()
+                }
+            }.start()
+
         } catch (e: YoutubeDLException) {
             e.printStackTrace()
         }
@@ -111,7 +122,7 @@ fun PantallaPrincipal() {
     var mostrarSplash by remember { mutableStateOf(true) }
 
     LaunchedEffect(Unit) {
-        delay(5000)
+        delay(2000)
         mostrarSplash = false
     }
 
@@ -237,25 +248,37 @@ fun PantallaInicio() {
                             preparando_descarga = false
                             descarga_en_proceso = false
                         } else {
-                            if (opcion_seleccionada.equals("Mp4", ignoreCase = true)) {
+                            if (
+                                opcion_seleccionada.equals("Mp4", ignoreCase = true) ||
+                                opcion_seleccionada.equals("Mp3", ignoreCase = true)
+                            ) {
                                 progreso_descarga = 0f
 
-                                val descarga_correcta = descargarVideoMp4Youtube(
-                                    contexto = contexto,
-                                    url_video = texto_url,
-                                    al_actualizar_progreso = { progreso ->
-                                        scope.launch {
-                                            val progreso_normalizado = (progreso / 100f).coerceIn(0f, 1f)
+                                val actualizar_progreso: (Float) -> Unit = { progreso ->
+                                    scope.launch {
+                                        val progreso_normalizado = (progreso / 100f).coerceIn(0f, 1f)
 
-                                            if (progreso_normalizado > 0f) {
-                                                preparando_descarga = false
-
-                                            }
-
-                                            progreso_descarga = progreso_normalizado
+                                        if (progreso_normalizado > 0f) {
+                                            preparando_descarga = false
                                         }
+
+                                        progreso_descarga = progreso_normalizado
                                     }
-                                )
+                                }
+
+                                val descarga_correcta = if (opcion_seleccionada.equals("Mp4", ignoreCase = true)) {
+                                    descargarVideoMp4Youtube(
+                                        contexto = contexto,
+                                        url_video = texto_url,
+                                        al_actualizar_progreso = actualizar_progreso
+                                    )
+                                } else {
+                                    descargarAudioMp3Youtube(
+                                        contexto = contexto,
+                                        url_video = texto_url,
+                                        al_actualizar_progreso = actualizar_progreso
+                                    )
+                                }
 
                                 progreso_descarga = 0f
 
@@ -272,7 +295,7 @@ fun PantallaInicio() {
                                 } else {
                                     Toast.makeText(
                                         contexto,
-                                        "No se pudo descargar el video",
+                                        "No se pudo descargar",
                                         Toast.LENGTH_SHORT
                                     ).show()
 
@@ -843,6 +866,96 @@ suspend fun descargarVideoMp4Youtube(
 
 
 
+suspend fun descargarAudioMp3Youtube(
+    contexto: Context,
+    url_video: String,
+    al_actualizar_progreso: (Float) -> Unit
+): Boolean {
+    return withContext(Dispatchers.IO) {
+        val carpeta_temporal = File(
+            contexto.cacheDir,
+            "descargas_audio_eemsik_${System.currentTimeMillis()}"
+        )
+
+        try {
+            if (!carpeta_temporal.exists()) {
+                carpeta_temporal.mkdirs()
+            }
+
+            val ruta_salida = File(
+                carpeta_temporal,
+                "%(title)s.%(ext)s"
+            ).absolutePath
+
+            val solicitud = YoutubeDLRequest(url_video.trim())
+
+            solicitud.addOption("-f", "bestaudio/best")
+            solicitud.addOption("--no-playlist")
+            solicitud.addOption("--force-ipv4")
+            solicitud.addOption("--no-update")
+
+            solicitud.addOption("--extract-audio")
+            solicitud.addOption("--audio-format", "mp3")
+            solicitud.addOption("--audio-quality", "0")
+
+            solicitud.addOption("-o", ruta_salida)
+
+            val id_proceso = "descarga_audio_eemsik_${System.currentTimeMillis()}"
+
+            YoutubeDL.getInstance().execute(
+                solicitud,
+                id_proceso
+            ) { progress: Float, etaInSeconds: Long, line: String ->
+                println("EEMSIK_AUDIO_LINEA: $line")
+                al_actualizar_progreso(progress)
+            }
+
+            println("EEMSIK_DEBUG_AUDIO: Descarga terminada")
+            println("EEMSIK_DEBUG_AUDIO: Carpeta temporal: ${carpeta_temporal.absolutePath}")
+
+            carpeta_temporal.listFiles()?.forEach { archivo ->
+                println("EEMSIK_DEBUG_AUDIO: Archivo encontrado: ${archivo.name} - ${archivo.length()} bytes")
+            }
+
+            al_actualizar_progreso(100f)
+
+            val archivo_descargado = carpeta_temporal
+                .listFiles()
+                ?.filter { archivo ->
+                    archivo.isFile &&
+                            archivo.length() > 0 &&
+                            archivo.extension.lowercase() == "mp3"
+                }
+                ?.maxByOrNull { archivo ->
+                    archivo.lastModified()
+                }
+
+            if (archivo_descargado == null) {
+                println("EEMSIK_ERROR_AUDIO: No se encontró archivo MP3")
+                carpeta_temporal.deleteRecursively()
+                return@withContext false
+            }
+
+            val guardado = guardarAudioEnMusicaEemsik(
+                contexto = contexto,
+                archivo_audio = archivo_descargado
+            )
+
+            carpeta_temporal.deleteRecursively()
+
+            guardado
+        } catch (e: Exception) {
+            println("EEMSIK_ERROR_AUDIO: ${e.message}")
+            e.printStackTrace()
+            carpeta_temporal.deleteRecursively()
+            false
+        }
+    }
+}
+
+
+
+
 
 
 fun guardarVideoEnGaleriaEemsik(
@@ -900,6 +1013,64 @@ fun guardarVideoEnGaleriaEemsik(
 
 
 
+
+fun guardarAudioEnMusicaEemsik(
+    contexto: Context,
+    archivo_audio: File
+): Boolean {
+    return try {
+        val extension = archivo_audio.extension.ifBlank { "mp3" }
+
+        val nombre_archivo = limpiarNombreArchivo(
+            archivo_audio.nameWithoutExtension
+        ) + "." + extension
+
+        val tipo_mime = when (extension.lowercase()) {
+            "mp3" -> "audio/mpeg"
+            "m4a" -> "audio/mp4"
+            "webm" -> "audio/webm"
+            else -> "audio/*"
+        }
+
+        val valores = ContentValues().apply {
+            put(MediaStore.Audio.Media.DISPLAY_NAME, nombre_archivo)
+            put(MediaStore.Audio.Media.MIME_TYPE, tipo_mime)
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                put(
+                    MediaStore.Audio.Media.RELATIVE_PATH,
+                    Environment.DIRECTORY_MUSIC + "/Eemsik"
+                )
+                put(MediaStore.Audio.Media.IS_PENDING, 1)
+            }
+        }
+
+        val resolver = contexto.contentResolver
+
+        val uri = resolver.insert(
+            MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+            valores
+        ) ?: return false
+
+        resolver.openOutputStream(uri)?.use { salida ->
+            FileInputStream(archivo_audio).use { entrada ->
+                entrada.copyTo(salida)
+            }
+        } ?: return false
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            valores.clear()
+            valores.put(MediaStore.Audio.Media.IS_PENDING, 0)
+            resolver.update(uri, valores, null, null)
+        }
+
+        true
+    } catch (e: Exception) {
+        println("EEMSIK_ERROR_GUARDAR_AUDIO: ${e.message}")
+        e.printStackTrace()
+        false
+    }
+}
 
 fun limpiarNombreArchivo(nombre: String): String {
     return nombre
