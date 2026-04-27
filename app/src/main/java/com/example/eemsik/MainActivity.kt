@@ -323,40 +323,53 @@ fun TarjetaSuperiorConUrl(
 
             Spacer(modifier = Modifier.height(18.dp))
 
-            BasicTextField(
-                value = texto_url,
-                onValueChange = { al_cambiar_texto_url(it) },
-                singleLine = true,
-                textStyle = TextStyle(
-                    color = Color(0xFFEBEBEB),
-                    fontSize = 16.sp
-                ),
-                cursorBrush = SolidColor(Color(0xFFEBEBEB)),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(
-                        color = Color(0xFF171717),
-                        shape = RoundedCornerShape(10.dp)
-                    )
-                    .onFocusChanged { estado_focus ->
-                        textbox_enfocado = estado_focus.isFocused
-                    }
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                decorationBox = { innerTextField ->
-                    Box(
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        if (texto_url.isEmpty() && !textbox_enfocado) {
-                            Text(
-                                text = "• Pega aquí la URL",
-                                color = Color(0xFFEBEBEB),
-                                fontSize = 16.sp
-                            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                BasicTextField(
+                    value = texto_url,
+                    onValueChange = { al_cambiar_texto_url(it) },
+                    singleLine = true,
+                    textStyle = TextStyle(
+                        color = Color(0xFFEBEBEB),
+                        fontSize = 16.sp
+                    ),
+                    cursorBrush = SolidColor(Color(0xFFEBEBEB)),
+                    modifier = Modifier
+                        .weight(1f)
+                        .background(
+                            color = Color(0xFF171717),
+                            shape = RoundedCornerShape(10.dp)
+                        )
+                        .onFocusChanged { estado_focus ->
+                            textbox_enfocado = estado_focus.isFocused
                         }
-                        innerTextField()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    decorationBox = { innerTextField ->
+                        Box(
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            if (texto_url.isEmpty() && !textbox_enfocado) {
+                                Text(
+                                    text = "• Pega aquí la URL",
+                                    color = Color(0xFFEBEBEB),
+                                    fontSize = 16.sp
+                                )
+                            }
+                            innerTextField()
+                        }
                     }
-                }
-            )
+                )
+
+                Spacer(modifier = Modifier.width(16.dp))
+
+                BotonBasura(
+                    al_presionar = {
+                        al_cambiar_texto_url("")
+                    }
+                )
+            }
         }
 
         ComboBoxFormato(
@@ -368,14 +381,7 @@ fun TarjetaSuperiorConUrl(
             opcion_seleccionada = opcion_seleccionada
         )
 
-        BotonBasura(
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(end = 20.dp, bottom = 20.dp),
-            al_presionar = {
-                al_cambiar_texto_url("")
-            }
-        )
+
     }
 }
 
@@ -581,7 +587,7 @@ fun BotonBasura(
     )
 
     Image(
-        painter = painterResource(id = R.drawable.basura),
+        painter = painterResource(id = R.drawable.x),
         contentDescription = "Eliminar URL",
         modifier = modifier
             .size(28.dp)
